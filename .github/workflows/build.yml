@@ -1,21 +1,63 @@
-name: Build APK
+name: Test & Build APK
+
 on:
   push:
+    branches: [ main, master ]
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node.js 20 并运行核心算法单元测试
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 运行前端纯函数算法与迁移测试
+        run: node --test tests/*.test.mjs
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v3
+
+      - name: 安装 Gradle
+        uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.7'
-      - run: gradle :app:assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
+
+      - name: 解码正式签名密钥（如仓库已配置 Secrets）
+        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
+        shell: bash
+        run: |
+          echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > "${{ runner.temp }}/release.jks"
+          echo "RELEASE_STORE_FILE=${{ runner.temp }}/release.jks" >> "$GITHUB_ENV"
+
+      - name: 编译 Release 瘦身包与 Debug 调试包
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: gradle :app:assembleRelease :app:assembleDebug --no-daemon --stacktrace
+
+      - name: 输出 APK 体积对比
+        run: ls -lh app/build/outputs/apk/release/*.apk app/build/outputs/apk/debug/*.apk
+
+      - name: 上传 Release 正式瘦身 APK
+        uses: actions/upload-artifact@v4
         with:
-          name: apex-tracker-apk
+          name: apex-tracker-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          retention-days: 30
+
+      - name: 上传 Debug 调试 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: apex-tracker-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          retention-days: 30
