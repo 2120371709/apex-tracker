@@ -2,6 +2,11 @@ plugins {
     id 'com.android.application'
 }
 
+def hasReleaseSigning = System.getenv("RELEASE_STORE_FILE") &&
+        System.getenv("RELEASE_STORE_PASSWORD") &&
+        System.getenv("RELEASE_KEY_ALIAS") &&
+        System.getenv("RELEASE_KEY_PASSWORD")
+
 android {
     namespace 'com.dsh.apextracker'
     compileSdk 34
@@ -10,14 +15,28 @@ android {
         applicationId "com.dsh.apextracker"
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "2.0.0"
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(System.getenv("RELEASE_STORE_FILE"))
+                storePassword System.getenv("RELEASE_STORE_PASSWORD")
+                keyAlias System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // 配置了正式签名环境变量时使用正式签名；否则回退至调试签名以确保直接可安装体验
+            signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
         }
     }
 
