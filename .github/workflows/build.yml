@@ -32,11 +32,14 @@ jobs:
           gradle-version: '8.7'
 
       - name: 解码正式签名密钥（如仓库已配置 Secrets）
-        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
         shell: bash
         run: |
-          echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > "${{ runner.temp }}/release.jks"
-          echo "RELEASE_STORE_FILE=${{ runner.temp }}/release.jks" >> "$GITHUB_ENV"
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "${{ runner.temp }}/release.jks"
+            echo "RELEASE_STORE_FILE=${{ runner.temp }}/release.jks" >> "$GITHUB_ENV"
+          fi
 
       - name: 编译 Release 瘦身包与 Debug 调试包
         env:
